@@ -1,0 +1,17 @@
+{
+  "connector.class": "io.debezium.connector.postgresql.PostgresConnector",
+  "tasks.max": "1",
+  "database.hostname": "source-db",
+  "database.port": "5432",
+  "database.user": "connect_user",
+  "database.password": "connect_password",
+  "database.dbname": "orders",
+  "topic.prefix": "lab",
+  "table.include.list": "public\\.orders",
+  "plugin.name": "pgoutput",
+  "slot.name": "orders_slot",
+  "publication.name": "orders_publication",
+  "publication.autocreate.mode": "disabled",
+  "snapshot.mode": "initial",
+  "tombstones.on.delete": "true"
+}

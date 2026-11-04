@@ -144,6 +144,7 @@
 - [poc-archunit](poc-archunit) - ArchUnit 아키텍처 테스트
 - [poc-seata-at](poc-seata-at) - Apache Seata AT 모드
 - [poc-event-backbone-msa](poc-event-backbone-msa) - 이벤트 백본 MSA (Outbox·Inbox·Saga·DLT)
+- [poc-kafka-connect](poc-kafka-connect) - Kafka Connect CDC (Debezium Source·JDBC Sink, PostgreSQL)
 - [poc-challenges](poc-challenges) - 일일 코딩 챌린지
 
 ### Talk

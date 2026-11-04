@@ -1,0 +1,93 @@
+name: alexandria-kafka-connect
+services:
+  kafka:
+    image: apache/kafka:4.1.0@sha256:bff074a5d0051dbc0bbbcd25b045bb1fe84833ec0d3c7c965d1797dd289ec88f
+    environment:
+      CLUSTER_ID: V0jWUVdiS6C2-Uz2qN-Yyg
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_DEFAULT_REPLICATION_FACTOR: 1
+      KAFKA_NUM_PARTITIONS: 1
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      KAFKA_HEAP_OPTS: -Xms256m -Xmx512m
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+    healthcheck:
+      test: [CMD, /opt/kafka/bin/kafka-topics.sh, --bootstrap-server, kafka:9092, --list]
+      interval: 5s
+      timeout: 10s
+      retries: 30
+      start_period: 15s
+
+  source-db:
+    image: postgres:17.6-alpine@sha256:ef257d85f76e48da1c64832459b59fcaba1a4dac97bf5d7450c77753542eee94
+    environment:
+      POSTGRES_DB: orders
+      POSTGRES_PASSWORD: postgres
+    command: [postgres, -c, wal_level=logical, -c, max_replication_slots=4, -c, max_wal_senders=4]
+    volumes:
+      - source-data:/var/lib/postgresql/data
+      - ./init/source.sql:/docker-entrypoint-initdb.d/01-source.sql:ro
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -U postgres -d orders]
+      interval: 3s
+      timeout: 5s
+      retries: 30
+
+  sink-db:
+    image: postgres:17.6-alpine@sha256:ef257d85f76e48da1c64832459b59fcaba1a4dac97bf5d7450c77753542eee94
+    environment:
+      POSTGRES_DB: projection
+      POSTGRES_PASSWORD: postgres
+    volumes:
+      - sink-data:/var/lib/postgresql/data
+      - ./init/sink.sql:/docker-entrypoint-initdb.d/01-sink.sql:ro
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -U postgres -d projection]
+      interval: 3s
+      timeout: 5s
+      retries: 30
+
+  connect:
+    image: quay.io/debezium/connect:3.3.2.Final@sha256:42cace7bffc3c5c36aefb31ad56ace025a8373a6f701dd5224d04c9a8943f2b5
+    ports:
+      - 127.0.0.1:${CONNECT_PORT:-18083}:8083
+    depends_on:
+      kafka: {condition: service_healthy}
+      source-db: {condition: service_healthy}
+      sink-db: {condition: service_healthy}
+    environment:
+      BOOTSTRAP_SERVERS: kafka:9092
+      GROUP_ID: orders-connect
+      CONFIG_STORAGE_TOPIC: _connect-configs
+      OFFSET_STORAGE_TOPIC: _connect-offsets
+      STATUS_STORAGE_TOPIC: _connect-status
+      CONFIG_STORAGE_REPLICATION_FACTOR: 1
+      OFFSET_STORAGE_REPLICATION_FACTOR: 1
+      STATUS_STORAGE_REPLICATION_FACTOR: 1
+      OFFSET_FLUSH_INTERVAL_MS: 1000
+      KEY_CONVERTER: org.apache.kafka.connect.json.JsonConverter
+      VALUE_CONVERTER: org.apache.kafka.connect.json.JsonConverter
+      KEY_CONVERTER_SCHEMAS_ENABLE: 'true'
+      VALUE_CONVERTER_SCHEMAS_ENABLE: 'true'
+      HEAP_OPTS: -Xms256m -Xmx512m
+    healthcheck:
+      test: [CMD, curl, --fail, --silent, http://localhost:8083/]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 15s
+
+volumes:
+  kafka-data:
+  source-data:
+  sink-data:
